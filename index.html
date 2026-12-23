@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="light dark">
+<title>انگلیسی با الینا</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<style>
+:root{--bg:#F3F2EE;--card:#fff;--ink:#2b2a28;--sub:#6d6a64;--line:#d9d6ce;--go:#2f6f5e;--goi:#fff;--bad:#b3372b}
+@media (prefers-color-scheme:dark){:root{--bg:#1b1b1d;--card:#262629;--ink:#eeece7;--sub:#a9a69f;--line:#3d3d42;--go:#7cc4ae;--goi:#10241d;--bad:#ff9d90}}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;background:var(--bg);color:var(--ink);font:16px/1.9 Tahoma,"Segoe UI",sans-serif}
+main{width:100%;max-width:360px;text-align:center}
+img{width:84px;height:84px;border-radius:22px}
+h1{font-size:20px;margin:12px 0 4px}
+p{margin:0 0 18px;color:var(--sub);font-size:14px}
+form{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:18px}
+label{display:block;text-align:right;font-size:14px;margin-bottom:6px}
+.pw{display:flex;direction:ltr;border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.pw:focus-within{border-color:var(--go)}
+.pw input{flex:1;min-width:0;border:0;outline:0;background:none;color:inherit;font:16px/1.4 Consolas,Menlo,monospace;padding:13px}
+.pw button{border:0;background:none;color:var(--sub);font:13px Tahoma,sans-serif;padding:0 14px}
+#go{width:100%;margin-top:14px;border:0;border-radius:14px;padding:12px;background:var(--go);color:var(--goi);font:bold 16px Tahoma,sans-serif}
+#go:disabled{opacity:.6}
+#msg{min-height:28px;margin-top:10px;font-size:14px;color:var(--sub)}
+#msg.bad{color:var(--bad)}
+form{position:relative}
+.u{position:absolute;top:0;right:0;width:1px;height:1px;padding:0;border:0;opacity:0;pointer-events:none}
+</style>
+</head>
+<body>
+<main>
+  <img src="icons/icon-192.png" alt="">
+  <h1>انگلیسی با الینا</h1>
+  <p>این نسخه خصوصی است و با رمز باز می‌شود.</p>
+  <form id="f">
+    <input class="u" type="text" name="username" autocomplete="username" value="elina" tabindex="-1" aria-hidden="true" readonly>
+    <label for="pw">رمز</label>
+    <div class="pw"><input id="pw" type="password" name="password" autocomplete="current-password" autocapitalize="off" autocorrect="off" spellcheck="false" required><button type="button" id="eye">نمایش</button></div>
+    <button id="go">باز کردن</button>
+    <div id="msg" role="status"></div>
+  </form>
+</main>
+<script>
+(function () {
+  "use strict";
+  var $ = function (i) { return document.getElementById(i); }, enc = new TextEncoder();
+  function say(t, bad) { $("msg").textContent = t; $("msg").className = bad ? "bad" : ""; }
+  function busy(b) { $("go").disabled = b; }
+  function bytes(s) { return Uint8Array.from(atob(s), function (c) { return c.charCodeAt(0); }); }
+  /* must stay the same as norm() in crypt.mjs */
+  function norm(s) {
+    return s.normalize("NFKC").trim().replace(/[\u06f0-\u06f9]/g, function (c) { return c.charCodeAt(0) - 0x6f0; })
+      .replace(/[\u0660-\u0669]/g, function (c) { return c.charCodeAt(0) - 0x660; });
+  }
+  function db(mode, fn) {
+    return new Promise(function (ok, no) {
+      var r = indexedDB.open("elina-lock", 1);
+      r.onupgradeneeded = function () { r.result.createObjectStore("k"); };
+      r.onerror = function () { no(r.error); };
+      r.onsuccess = function () {
+        var d = r.result, t = d.transaction("k", mode), q = fn(t.objectStore("k"));
+        t.oncomplete = function () { d.close(); ok(q.result); };
+        t.onerror = t.onabort = function () { d.close(); no(t.error); };
+      };
+    });
+  }
+  /* the key is on this phone: start the worker and open the page again; it then answers with the app */
+  async function enter() {
+    var now = Date.now(), T = [];
+    try { T = JSON.parse(sessionStorage.getItem("elk") || "[]").filter(function (t) { return now - t < 30000; }); } catch (x) {}
+    if (T.length >= 3) { busy(false); say("اپ باز نشد. اینترنت را بررسی کن و صفحه را دوباره باز کن.", 1); return; }
+    T.push(now); sessionStorage.setItem("elk", JSON.stringify(T));
+    say("در حال باز کردن…"); busy(true);
+    await navigator.serviceWorker.register("sw.js");
+    var reg = await navigator.serviceWorker.ready, w = reg.active;
+    if (w.state !== "activated") await new Promise(function (ok) { w.addEventListener("statechange", function () { if (w.state === "activated") ok(); }); });
+    location.reload();
+  }
+  function lost() { busy(false); say("نشد. اینترنت را بررسی کن و دوباره امتحان کن.", 1); }
+
+  $("eye").onclick = function () { var h = $("pw").type === "password"; $("pw").type = h ? "text" : "password"; this.textContent = h ? "پنهان" : "نمایش"; };
+  $("f").onsubmit = async function (ev) {
+    ev.preventDefault();
+    var pw = norm($("pw").value), k, raw;
+    if (!pw) return;
+    busy(true); say("یک لحظه…");
+    try {
+      var r = await fetch("k.json", { cache: "no-cache" }); if (!r.ok) throw 0; k = await r.json();
+    } catch (x) { lost(); return; }
+    try {
+      var base = await crypto.subtle.importKey("raw", enc.encode(pw), "PBKDF2", false, ["deriveKey"]);
+      var kek = await crypto.subtle.deriveKey({ name: "PBKDF2", hash: "SHA-256", salt: bytes(k.salt), iterations: k.it }, base, { name: "AES-GCM", length: 256 }, false, ["decrypt"]);
+      var box = bytes(k.box);
+      raw = await crypto.subtle.decrypt({ name: "AES-GCM", iv: box.slice(0, 12), additionalData: enc.encode("key:" + k.kid) }, kek, box.slice(12));
+    } catch (x) { busy(false); say("رمز درست نیست.", 1); return; }
+    try {
+      var key = await crypto.subtle.importKey("raw", raw, "AES-GCM", false, ["decrypt"]);
+      await db("readwrite", function (s) { return s.put({ kid: k.kid, key: key }, "key"); });
+      try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (x) {}
+      sessionStorage.removeItem("elk");
+      await enter();
+    } catch (x) { lost(); }
+  };
+
+  if (!window.crypto || !crypto.subtle || !("serviceWorker" in navigator) || !window.indexedDB || !window.DecompressionStream) {
+    busy(true); say("این مرورگر قدیمی است یا در حالت خصوصی باز شده. مرورگر گوشی را به‌روز کن و در پنجره‌ی معمولی باز کن.", 1); return;
+  }
+  db("readonly", function (s) { return s.get("key"); }).then(function (k) { if (k) return enter(); }).catch(lost);
+})();
+</script>
+</body>
+</html>
